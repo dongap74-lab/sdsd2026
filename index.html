@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Pretendard', sans-serif; background-color: #f8fafc; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="p-3 md:p-8 text-slate-800">
+
+    <!-- 🔒 1. 교사 인증(비밀번호) 게이트 화면 -->
+    <div id="auth-gate" class="fixed inset-0 bg-slate-900/90 z-50 flex items-center justify-center p-4 backdrop-blur-md">
+        <div class="bg-white max-w-md w-full rounded-3xl shadow-2xl border border-slate-200 p-8 text-center">
+            <div class="w-16 h-16 bg-indigo-100 text-indigo-700 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4 shadow-inner">
+                🔐
+            </div>
+            <span class="bg-indigo-50 text-indigo-700 text-xs font-extrabold px-3 py-1 rounded-full border border-indigo-200">천안신당고등학교 교직원 전용</span>
+            <h2 class="text-2xl font-extrabold text-slate-900 mt-3">생기부 스마트 지원 포털</h2>
+            <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                학교생활기록부 점검 및 학급별 세특 현황 보호를 위해<br>교직원 전용 비밀번호와 성함을 입력해 주세요.
+            </p>
+            <form onsubmit="handleLogin(event)" class="mt-6 space-y-3 text-left">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">선생님 성함 (점검·수정 기록용)</label>
+                    <input type="text" id="login-teacher-name" required placeholder="예: 이지영" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">교직원 접속 비밀번호</label>
+                    <input type="password" id="login-password" required placeholder="비밀번호 입력" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm font-semibold focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                </div>
+                <p id="login-error-msg" class="text-xs text-red-600 font-bold hidden"></p>
+                <button type="submit" id="login-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-3.5 rounded-xl shadow-lg shadow-indigo-200 transition-all cursor-pointer mt-2">
+                    포털 입장하기 ➔
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 🔍 2학기 생기부 달력 확대 모달 -->
+    <div id="image-modal" class="fixed inset-0 bg-slate-900/85 z-50 hidden flex flex-col items-center justify-center p-4 cursor-pointer backdrop-blur-sm transition-all" onclick="closeImageModal()">
+        <div class="relative max-w-5xl w-full max-h-[92vh] flex flex-col items-center justify-center">
+            <img id="modal-img" src="https://lh3.googleusercontent.com/d/1YTqoLLRc0i3gyDYRxZRa9ArDrWdIcKcy" alt="2학기 생기부 달력 확대보기" class="max-w-full max-h-[84vh] object-contain rounded-2xl shadow-2xl border border-white/20">
+            <p class="text-white text-xs font-semibold mt-3 bg-slate-800/90 px-4 py-1.5 rounded-full border border-white/10 shadow-lg">✕ 화면 아무 곳이나 클릭하면 닫힙니다</p>
+        </div>
+    </div>
+
+    <!-- 메인 컨테이너 (인증 통과 후 표시) -->
+    <div id="main-portal" class="max-w-6xl mx-auto relative hidden">
+
+        <!-- 🖼️ PC 대형 화면 우측 2학기 달력 위젯 -->
+        <aside class="hidden 2xl:block absolute left-[calc(100%+1.5rem)] top-0 w-64 bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 transition-all">
+            <div class="overflow-hidden rounded-xl mb-2 border border-slate-100 shadow-inner cursor-pointer relative group" onclick="openImageModal('https://lh3.googleusercontent.com/d/1YTqoLLRc0i3gyDYRxZRa9ArDrWdIcKcy')">
+                <img id="side-calendar-img" 
+                     src="https://lh3.googleusercontent.com/d/1YTqoLLRc0i3gyDYRxZRa9ArDrWdIcKcy" 
+                     alt="2학기 생기부 달력" 
+                     class="w-full h-auto object-cover group-hover:scale-105 transition-transform duration-300">
+                <div class="absolute inset-0 bg-indigo-900/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <span class="bg-slate-900/80 text-white text-[11px] font-bold px-2.5 py-1 rounded-full shadow">🔍 크게 보기</span>
+                </div>
+            </div>
+            <div class="text-center">
+                <h4 class="text-xs font-bold text-slate-800 mb-1">📅 2학기 생기부 달력</h4>
+                <p class="text-[11px] text-slate-500 leading-relaxed mb-1.5 text-left pl-1">
+- 11/18(수): 3학년 전영역 입력 완료<br>
+- 11/30(월): 3학년 정시 생기부 마감<br>
+- 12/21(월): 1·2학년 전영역 입력 완료<br>
+- 01/08(금): 전학년 최종 마감 / 최성보
+                </p>
+                <span class="text-[10px] text-indigo-600 font-semibold bg-indigo-50 px-2 py-0.5 rounded-full">🔍 클릭 시 원본 확대</span>
+            </div>
+        </aside>
+
+        <!-- 대시보드 헤더 -->
+        <header class="mb-4 flex flex-col md:flex-row justify-between items-start md:items-center p-6 rounded-2xl shadow-xl text-white relative overflow-hidden bg-cover bg-center transition-all duration-500" 
+                style="background-image: linear-gradient(to right, rgba(30, 58, 138, 0.82), rgba(79, 70, 229, 0.55)), url('https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1200&q=80');">
+            <div class="relative z-10">
+                <div class="flex flex-wrap gap-2 items-center">
+                    <span class="bg-indigo-900/80 backdrop-blur-sm text-white text-base md:text-lg font-extrabold px-5 py-2 rounded-full tracking-wide shadow-md border border-white/20">🏫 천안신당고등학교</span>
+                    <span class="bg-amber-400 text-slate-900 text-xs font-bold px-3 py-1 rounded-full shadow-sm">🍁 2학기 학년말 마감 모드</span>
+                    <span id="logged-teacher-badge" class="bg-white/20 backdrop-blur-sm text-white text-xs font-bold px-3 py-1 rounded-full border border-white/30">👤 교사</span>
+                </div>
+                <h1 class="text-2xl md:text-3xl font-extrabold mt-3 tracking-tight drop-shadow-md">생기부 작성·점검 통합 지원 포털 v3 🎈</h1>
+                <p class="text-indigo-100 text-sm mt-1 drop-shadow-sm font-medium">1~3차 교차점검 실시간 공유 · 학급별 세특 현황 · 지침 정밀 검증 통합 시스템</p>
+            </div>
+            
+            <div class="mt-4 md:mt-0 text-xs text-right text-slate-100 bg-slate-950/45 backdrop-blur-md p-4 rounded-xl border border-white/20 shadow-inner relative z-10 font-medium leading-relaxed">
+                💡 한글 3B | 영숫자 1B | <b>엔터 1B</b><br>
+                ✨ 1·2학년 공통과목 1·2학기 합산 500자(1500B)<br>
+                📌 행동특성 및 종합의견 <b>300자(900B)</b><br>
+                <button type="button" onclick="logoutPortal()" class="mt-1.5 text-[11px] text-amber-300 hover:underline font-bold">로그아웃 / 사용자 변경</button>
+            </div>
+        </header>
+
+        <!-- 퀵 링크 센터 -->
+        <div class="mb-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <a href="https://star.moe.go.kr/web/contents/m10501.do" target="_blank" class="flex items-center justify-between p-3.5 bg-gradient-to-r from-teal-50 to-emerald-50 hover:from-teal-100 hover:to-emerald-100 border border-emerald-200/60 rounded-xl transition-all duration-300 group shadow-xs">
+                <div class="flex items-center gap-3">
+                    <span class="text-xl group-hover:scale-110 transition-transform">📕</span>
+                    <div>
+                        <h4 class="text-xs font-bold text-slate-800">2026 기재요령 PDF</h4>
+                        <p class="text-[11px] text-slate-500">교육부 공식 지침서</p>
+                    </div>
+                </div>
+                <span class="text-emerald-600 font-bold text-[11px] bg-white px-2 py-1 rounded-lg border border-emerald-200 group-hover:bg-emerald-600 group-hover:text-white transition-all">바로가기 ➔</span>
+            </a>
+            
+            <a href="https://star.moe.go.kr/web/contents/m10701.do" target="_blank" class="flex items-center justify-between p-3.5 bg-gradient-to-r from-sky-50 to-indigo-50 hover:from-sky-100 hover:to-indigo-100 border border-indigo-200/60 rounded-xl transition-all duration-300 group shadow-xs">
+                <div class="flex items-center gap-3">
+                    <span class="text-xl group-hover:scale-110 transition-transform">🙋‍♂️</span>
+                    <div>
+                        <h4 class="text-xs font-bold text-slate-800">생기부 Q&A 센터</h4>
+                        <p class="text-[11px] text-slate-500">교육부 질의응답 아카이브</p>
+                    </div>
+                </div>
+                <span class="text-indigo-600 font-bold text-[11px] bg-white px-2 py-1 rounded-lg border border-indigo-200 group-hover:bg-indigo-600 group-hover:text-white transition-all">바로가기 ➔</span>
+            </a>
+
+            <a href="https://drive.google.com/uc?export=download&id=1CiV_zhO6CGAU3GAfRUaXGdxmyfKYmwBq" target="_blank" class="flex items-center justify-between p-3.5 bg-gradient-to-r from-amber-50 to-orange-50 hover:from-amber-100 hover:to-orange-100 border border-amber-200/60 rounded-xl transition-all duration-300 group shadow-xs">
+                <div class="flex items-center gap-3">
+                    <span class="text-xl group-hover:scale-110 transition-transform">📊</span>
+                    <div>
+                        <h4 class="text-xs font-bold text-slate-800">기재금지어 대체용어</h4>
+                        <p class="text-[11px] text-slate-500">신당고 전용 업무 참고 파일</p>
+                    </div>
+                </div>
+                <span class="text-amber-600 font-bold text-[11px] bg-white px-2 py-1 rounded-lg border border-amber-200 group-hover:bg-amber-600 group-hover:text-white transition-all">다운로드 ➔</span>
+            </a>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- ★ 최상단 핵심 허브: 1~3차 생기부 점검표 작성 & 오류/수정 실시간 현황 ★ -->
+        <!-- ===================================================================== -->
+        <section class="mb-8 bg-white rounded-2xl shadow-md border-2 border-indigo-200 overflow-hidden">
+            <div class="bg-gradient-to-r from-indigo-900 via-indigo-800 to-blue-800 px-6 py-4 text-white flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="bg-amber-400 text-slate-900 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">원스톱 교차점검</span>
+                        <h2 class="text-lg md:text-xl font-extrabold tracking-tight">📋 1·2·3차 학년말 생기부 점검표 작성 및 오류·수정 실시간 공유</h2>
+                    </div>
+                    <p class="text-xs text-indigo-100 mt-1">종이 점검표·별도 시트 입력 없이 이곳에서 바로 점검하고, 발견된 오류의 수정 여부를 전 교사가 실시간으로 확인·체크합니다.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="loadInspectionDashboard()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3.5 py-2 rounded-xl border border-white/25 transition-all cursor-pointer">
+                        🔄 현황 새로고침
+                    </button>
+                </div>
+            </div>
+
+            <!-- 상단 차수 선택 및 뷰 전환 바 -->
+            <div class="bg-slate-50 border-b border-slate-200 px-6 py-3 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3">
+                <!-- 차수 탭 (1차 / 2차 / 3차 / 전체) -->
+                <div class="flex items-center gap-1.5 bg-slate-200/80 p-1 rounded-xl">
+                    <button type="button" onclick="setInspectionRound('1차')" id="btn-round-1" class="px-4 py-2 rounded-lg text-xs font-extrabold bg-indigo-600 text-white shadow-xs transition-all cursor-pointer">1차 점검 (담임)</button>
+                    <button type="button" onclick="setInspectionRound('2차')" id="btn-round-2" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-700 hover:bg-white/70 transition-all cursor-pointer">2차 점검 (차순위)</button>
+                    <button type="button" onclick="setInspectionRound('3차')" id="btn-round-3" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-700 hover:bg-white/70 transition-all cursor-pointer">3차 점검 (차차순위)</button>
+                    <button type="button" onclick="setInspectionRound('ALL')" id="btn-round-all" class="px-3.5 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-white/70 transition-all cursor-pointer">전체 차수</button>
+                </div>
+
+                <!-- 모드 전환 버튼 (오류·수정 현황판 보기 vs 점검표 작성하기) -->
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="switchInspectionMode('BOARD')" id="btn-mode-board" class="flex-1 lg:flex-none px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow-sm transition-all cursor-pointer">
+                        📊 오류 및 수정반영 현황판 (<span id="badge-unfixed-count">0</span>건 미수정)
+                    </button>
+                    <button type="button" onclick="switchInspectionMode('FORM')" id="btn-mode-form" class="flex-1 lg:flex-none px-4 py-2 rounded-xl text-xs font-extrabold bg-white text-indigo-700 border-2 border-indigo-600 hover:bg-indigo-50 transition-all cursor-pointer">
+                        ✍️ 점검표 새로 작성하기
+                    </button>
+                </div>
+            </div>
+
+            <!-- [VIEW A] 실시간 오류 및 수정반영 현황판 (기본 표시) -->
+            <div id="inspection-board-view" class="p-6">
+                <!-- 요약 KPI 카드 -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                        <span class="text-[11px] font-bold text-slate-500">선택 차수 제출 학급</span>
+                        <div class="text-xl font-extrabold text-slate-900 mt-1"><span id="kpi-submitted-classes">0</span>건</div>
+                    </div>
+                    <div class="bg-rose-50 border border-rose-200 rounded-xl p-3.5">
+                        <span class="text-[11px] font-bold text-rose-700">발견된 전체 오류</span>
+                        <div class="text-xl font-extrabold text-rose-700 mt-1"><span id="kpi-total-errors">0</span>건</div>
+                    </div>
+                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5">
+                        <span class="text-[11px] font-bold text-amber-700">미수정 (조치 필요)</span>
+                        <div class="text-xl font-extrabold text-amber-700 mt-1"><span id="kpi-unfixed-errors">0</span>건</div>
+                    </div>
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5">
+                        <span class="text-[11px] font-bold text-emerald-700">수정 완료</span>
+                        <div class="text-xl font-extrabold text-emerald-700 mt-1"><span id="kpi-fixed-errors">0</span>건</div>
+                    </div>
+                </div>
+
+                <!-- 필터 바 -->
+                <div class="flex flex-wrap items-center gap-2 mb-4">
+                    <select id="filter-err-grade" onchange="renderInspectionBoard()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-700">
+                        <option value="ALL">전체 학년</option>
+                        <option value="1학년">1학년</option>
+                        <option value="2학년">2학년</option>
+                        <option value="3학년">3학년</option>
+                    </select>
+                    <select id="filter-err-status" onchange="renderInspectionBoard()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-700">
+                        <option value="ALL">전체 상태 (미수정+수정완료)</option>
+                        <option value="미수정">🚨 미수정만 보기</option>
+                        <option value="수정완료">✅ 수정완료만 보기</option>
+                    </select>
+                    <input type="text" id="filter-err-search" oninput="renderInspectionBoard()" placeholder="🔍 반, 학생명, 담당교사, 오류내용 검색..." class="flex-1 min-w-[200px] bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium">
+                </div>
+
+                <!-- 오류 및 수정 현황 테이블 -->
+                <div class="overflow-x-auto border border-slate-200 rounded-xl mb-6">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 font-extrabold">
+                                <th class="py-3 px-3 w-16 text-center">차수</th>
+                                <th class="py-3 px-3 w-20 text-center">학반</th>
+                                <th class="py-3 px-3 w-28">학생(번호/성명)</th>
+                                <th class="py-3 px-3 w-28">점검영역</th>
+                                <th class="py-3 px-3">발견된 오류 및 수정 요청 내용</th>
+                                <th class="py-3 px-3 w-24 text-center">담당교사</th>
+                                <th class="py-3 px-3 w-20 text-center">점검자</th>
+                                <th class="py-3 px-3 w-36 text-center">수정 여부 (클릭)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="error-list-tbody" class="divide-y divide-slate-200 bg-white">
+                            <tr>
+                                <td colspan="8" class="py-8 text-center text-slate-400">데이터를 불러오는 중입니다...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 학급별 점검표 제출 현황 요약 -->
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+                    <h4 class="text-xs font-extrabold text-slate-800 mb-2.5 flex items-center gap-1.5">
+                        <span>📑</span> 학급별 점검표 제출 이력 (<span id="submitted-round-label">1차</span>)
+                    </h4>
+                    <div id="submitted-logs-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-48 overflow-y-auto custom-scrollbar">
+                        <div class="text-xs text-slate-400">제출된 점검 이력이 없습니다.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [VIEW B] 2026학년도 담임용 점검표 작성 폼 -->
+            <div id="inspection-form-view" class="p-6 hidden bg-indigo-50/30">
+                <div class="bg-white p-5 rounded-xl border border-indigo-200 shadow-xs mb-5">
+                    <h3 class="text-base font-extrabold text-indigo-950 mb-3 flex items-center gap-2">
+                        <span>📝</span> 2026학년도 학년말 학교생활기록부 기재내용 확인·점검표 작성
+                    </h3>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">점검 차수</label>
+                            <select id="form-round" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-extrabold text-indigo-700">
+                                <option value="1차">1차 점검 (담임)</option>
+                                <option value="2차">2차 점검 (차순위)</option>
+                                <option value="3차">3차 점검 (차차순위)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">대상 학년</label>
+                            <select id="form-grade" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold">
+                                <option value="1학년">1학년</option>
+                                <option value="2학년">2학년</option>
+                                <option value="3학년">3학년</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">대상 반</label>
+                            <select id="form-class" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold">
+                                <option value="1반">1반</option>
+                                <option value="2반">2반</option>
+                                <option value="3반">3반</option>
+                                <option value="4반">4반</option>
+                                <option value="5반">5반</option>
+                                <option value="6반">6반</option>
+                                <option value="7반">7반</option>
+                                <option value="8반">8반</option>
+                                <option value="9반">9반</option>
+                                <option value="10반">10반</option>
+                                <option value="11반">11반</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">점검 교사 성명</label>
+                            <input type="text" id="form-inspector" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold" placeholder="점검 교사 이름">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 10개 영역 37개 문항 체크리스트 -->
+                <div class="bg-white rounded-xl border border-slate-200 overflow-hidden mb-5">
+                    <div class="bg-slate-800 text-white px-4 py-2.5 flex justify-between items-center text-xs">
+                        <span class="font-bold">📌 영역별 세부 확인 점검 항목 (총 37문항)</span>
+                        <button type="button" onclick="markAllChecklistOk()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-3 py-1 rounded-lg transition-all cursor-pointer">
+                            ✓ 전체 '이상 없음' 일괄 선택
+                        </button>
+                    </div>
+                    <div id="checklist-items-container" class="divide-y divide-slate-200 max-h-[420px] overflow-y-auto custom-scrollbar">
+                        <!-- JS로 37개 문항 렌더링 -->
+                    </div>
+                </div>
+
+                <!-- 발견된 오류 사항 상세 입력 (실시간 공유 목록에 자동 등록됨) -->
+                <div class="bg-white p-5 rounded-xl border-2 border-rose-200 shadow-xs mb-5">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3">
+                        <div>
+                            <h4 class="text-sm font-extrabold text-rose-800 flex items-center gap-1.5">
+                                <span>🚨</span> 발견된 오류 및 수정 요청 사항 등록 (전 교사 실시간 공유)
+                            </h4>
+                            <p class="text-[11px] text-slate-500 mt-0.5">점검 중 발견된 오류를 아래에 추가하면 제출 즉시 상단 '오류 및 수정반영 현황판'에 올라가 담당 교사가 수정 체크할 수 있습니다.</p>
+                        </div>
+                        <button type="button" onclick="addErrorInputRow()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold px-3.5 py-2 rounded-lg shadow-xs transition-all cursor-pointer">
+                            + 오류 항목 추가하기
+                        </button>
+                    </div>
+
+                    <div id="error-inputs-container" class="space-y-2.5">
+                        <div class="text-xs text-slate-400 bg-slate-50 p-3 rounded-lg border border-dashed border-slate-300 text-center" id="no-error-placeholder">
+                            발견된 오류가 없으면 바로 아래 [점검표 제출하기]를 눌러주세요. 오류가 있다면 [+ 오류 항목 추가하기]를 클릭하세요.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 종합 의견 및 제출 버튼 -->
+                <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-white p-4 rounded-xl border border-slate-200">
+                    <input type="text" id="form-memo" placeholder="점검 종합 메모 (선택 사항, 예: 특이사항 없음 / 창체 시수 일치 확인 완료)" class="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs">
+                    <div class="flex gap-2">
+                        <button type="button" onclick="switchInspectionMode('BOARD')" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-200 text-slate-700 hover:bg-slate-300 cursor-pointer">취소</button>
+                        <button type="button" id="btn-submit-inspection" onclick="submitInspectionForm()" class="px-6 py-2.5 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md transition-all cursor-pointer">
+                            💾 점검표 최종 제출 및 결과 공유
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- ★ 메인 포털 기능 탭 전환 (기존 기능 + 1·2학년 세특 입력 현황 탭) ★ -->
+        <!-- ===================================================================== -->
+        <div class="mb-4 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+            <button type="button" onclick="switchMainTab('SETUK')" id="main-tab-setuk" class="px-5 py-2.5 rounded-xl text-sm font-extrabold bg-indigo-600 text-white shadow-sm transition-all cursor-pointer">
+                📚 1·2학년 학급별 교과·담당교사 및 세특 입력 현황
+            </button>
+            <button type="button" onclick="switchMainTab('TOOLS')" id="main-tab-tools" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition-all cursor-pointer">
+                ✍️ 바이트·지침 정밀 검증기 & 기재 프로그램 목록 (기존 기능)
+            </button>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- [TAB 1] 1·2학기 1·2학년 학급별 교과·담당교사 및 세특 입력 체크 탭 -->
+        <!-- ===================================================================== -->
+        <section id="section-setuk" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 mb-8">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-5 pb-4 border-b border-slate-100">
+                <div>
+                    <h2 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                        <span class="text-xl">📚</span> 1·2학기 1·2학년 학급별 개설 교과·담당교사 및 세특 입력 현황판
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-1">과목 카드를 클릭하면 <b>[미입력 ➔ 작성중 ➔ 입력완료]</b> 상태가 실시간으로 변경되어 모든 선생님이 학급별 세특 입력 진척도를 한눈에 확인할 수 있습니다.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-extrabold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-200">
+                        전체 입력률: <span id="setuk-progress-rate">0%</span> (<span id="setuk-done-cnt">0</span>/<span id="setuk-total-cnt">0</span>)
+                    </span>
+                    <button type="button" onclick="loadSetukData()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 cursor-pointer">
+                        🔄 새로고침
+                    </button>
+                </div>
+            </div>
+
+            <!-- 학기 / 학년 / 반 / 교사 필터 컨트롤 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <!-- 학기 선택 -->
+                <div class="flex bg-slate-200/80 p-1 rounded-lg">
+                    <button type="button" onclick="setSetukSem('2학기')" id="setuk-sem-2" class="flex-1 py-1.5 rounded-md text-xs font-extrabold bg-white text-indigo-700 shadow-xs cursor-pointer">2학기 (현재)</button>
+                    <button type="button" onclick="setSetukSem('1학기')" id="setuk-sem-1" class="flex-1 py-1.5 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer">1학기</button>
+                </div>
+                <!-- 학년 선택 -->
+                <div class="flex bg-slate-200/80 p-1 rounded-lg">
+                    <button type="button" onclick="setSetukGrade('1학년')" id="setuk-grade-1" class="flex-1 py-1.5 rounded-md text-xs font-extrabold bg-white text-indigo-700 shadow-xs cursor-pointer">1학년 (1~11반)</button>
+                    <button type="button" onclick="setSetukGrade('2학년')" id="setuk-grade-2" class="flex-1 py-1.5 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer">2학년 (1~10반+이동)</button>
+                </div>
+                <!-- 학급 선택 -->
+                <select id="setuk-class-filter" onchange="renderSetukGrid()" class="bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-700">
+                    <option value="ALL">전체 학급 한눈에 보기</option>
+                </select>
+                <!-- 교사/과목 검색 -->
+                <input type="text" id="setuk-search" oninput="renderSetukGrid()" placeholder="🔍 담당교사명 또는 교과명 검색..." class="bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-medium">
+            </div>
+
+            <!-- 상태 범례 안내 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4 text-xs">
+                <div class="flex flex-wrap items-center gap-3">
+                    <span class="flex items-center gap-1 font-semibold text-slate-600"><span class="w-3 h-3 rounded-full bg-slate-300 inline-block"></span> 미입력</span>
+                    <span class="flex items-center gap-1 font-semibold text-amber-700"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> 작성중</span>
+                    <span class="flex items-center gap-1 font-semibold text-emerald-700"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> 입력완료</span>
+                </div>
+                <span class="text-[11px] text-slate-400">* 각 교과 카드를 클릭하면 상태가 순환 변경됩니다.</span>
+            </div>
+
+            <!-- 학급별 카드 그리드 -->
+            <div id="setuk-grid-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="col-span-full py-12 text-center text-sm text-slate-400">시간표 기반 교과 및 세특 현황 데이터를 불러오는 중입니다...</div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- [TAB 2] 기존 기능: 바이트 계산/지침 검증기 & 기재 프로그램 목록 -->
+        <!-- ===================================================================== -->
+        <div id="section-tools" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- 왼쪽: 바이트 계산 및 지침 검증기 (7칸) -->
+            <div class="lg:col-span-7 bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 flex flex-col justify-between">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+                        <span class="text-xl">✍️</span> 실시간 입력 관리 및 지침 검증
+                    </h2>
+                    <div class="mb-4">
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">기재 영역 선택</label>
+                        <select id="area-select" onchange="checkSystem()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-slate-700 font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
+                            <option value="900" selected>행동특성 및 종합의견 (300자 / 900B)</option>
+                            <option value="1500">일반 교과세특 (학기당 500자 / 1500B)</option>
+                            <option value="1500">공통·통합과목 교과세특 (1·2학기 합산 500자 / 1500B)</option>
+                            <option value="1500">3학년 개인별세부능력특기사항 (500자 / 1500B)</option>
+                            <option value="1500">창체 - 진로활동 특기사항 (500자 / 1500B)</option>
+                            <option value="1500">창체 - 자율활동 특기사항 (500자 / 1500B)</option>
+                            <option value="1500">창체 - 동아리활동 특기사항 (500자 / 1500B)</option>
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">생기부 내용 작성</label>
+                        <textarea id="main-input" oninput="checkSystem()" placeholder="'신당', '신당고' 및 기재금지어를 입력하면 실시간으로 감지하여 파란 글씨로 대체용어를 추천합니다..." class="w-full h-64 bg-slate-50 border border-slate-300 rounded-xl p-4 text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all resize-none leading-relaxed"></textarea>
+                    </div>
+                </div>
+
+                <!-- 바이트 게이지 -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div class="flex justify-between items-center text-sm font-bold mb-2">
+                        <span class="text-slate-600">NEIS 리얼타임 용량 상태</span>
+                        <span id="gauge-text" class="text-indigo-600">0 / 900 Byte (0%)</span>
+                    </div>
+                    <div class="w-full bg-slate-200 h-3 rounded-full overflow-hidden relative">
+                        <div id="gauge-bar" class="bg-indigo-600 h-full w-0% transition-all duration-300"></div>
+                    </div>
+                    <div id="byte-warning" class="text-xs text-red-600 font-bold mt-2 hidden"></div>
+                </div>
+
+                <!-- AI 실시간 검증 리포트 창 -->
+                <div id="ai-report-box" class="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200 transition-all max-h-56 overflow-y-auto custom-scrollbar">
+                    <h3 class="text-sm font-bold text-slate-700 flex items-center gap-1.5 mb-1">
+                        <span id="ai-status-icon">✏️</span> <span id="ai-status-title">대기 중</span>
+                    </h3>
+                    <p id="ai-status-desc" class="text-xs text-slate-600 leading-relaxed">서술문을 작성하면 실시간 지침 정밀 진단 및 대체용어 안내가 시작됩니다.</p>
+                </div>
+            </div>
+
+            <!-- 오른쪽: 생기부 기재 프로그램 목록 (5칸) -->
+            <div class="lg:col-span-5 bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 flex flex-col">
+                <div class="flex justify-between items-start mb-2">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <span class="text-xl">🗓️</span> 생기부 기재 프로그램 목록
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">구글 시트에 행사를 기록하면 실시간으로 동기화됩니다.</p>
+                    </div>
+                </div>
+
+                <!-- 학기 필터 탭 (전체 / 1학기 / 2학기) -->
+                <div class="flex items-center gap-1.5 mb-3 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold">
+                    <button type="button" onclick="setSemesterFilter('ALL')" id="tab-sem-all" class="flex-1 py-1.5 rounded-lg transition-all bg-white text-indigo-700 shadow-xs text-center font-extrabold">전체 보기</button>
+                    <button type="button" onclick="setSemesterFilter('1학기')" id="tab-sem-1" class="flex-1 py-1.5 rounded-lg transition-all text-slate-600 hover:text-slate-900 text-center font-semibold">1학기</button>
+                    <button type="button" onclick="setSemesterFilter('2학기')" id="tab-sem-2" class="flex-1 py-1.5 rounded-lg transition-all text-slate-600 hover:text-slate-900 text-center font-semibold">✨ 2학기</button>
+                </div>
+
+                <!-- 검색창 -->
+                <div class="relative mb-3">
+                    <input type="text" id="search-input" oninput="filterEvents()" placeholder="🔍 행사명, 영역(자율/진로/동아리), 학년 검색..." class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-4 pr-4 py-2.5 text-sm focus:ring-2 focus:indigo-500 focus:border-indigo-500 transition-all">
+                </div>
+
+                <!-- 이벤트 카드 컨테이너 -->
+                <div id="event-container" class="flex-1 overflow-y-auto max-h-[500px] pr-1 custom-scrollbar space-y-3">
+                    <div class="text-center py-8 text-sm text-slate-400">데이터를 로딩하고 있습니다...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // 전역 상태 변수
+        // =====================================================================
+        let currentTeacherName = '';
+        let masterEvents = [];
+        let currentSemFilter = 'ALL';
+
+        // 점검표 관련 상태
+        let currentInspectionRound = '1차';
+        let inspectionLogs = [];
+        let inspectionErrors = [];
+
+        // 세특 현황 관련 상태
+        let masterSetukList = [];
+        let currentSetukSem = '2학기';
+        let currentSetukGrade = '1학년';
+
+        // 2026학년도 2학기 학년말 점검표(담임용) 10개 영역 37개 문항 데이터
+        const CHECKLIST_QUESTIONS = [
+            { id: 1, area: "1. 공통", text: "사교육 유발 요인이 큰 사항(각종 공인어학시험 참여 사실과 성적 및 수상실적, 교과·비교과 관련 교내·외 대회 참여 사실과 성적 및 수상실적, 모의고사·전국연합학력평가 성적, 논문 투고·등재, 도서 출간, 지식재산권 출원·등록, 어학연수·봉사활동 등 해외 활동실적, 부모의 사회·경제적 지위 암시 내용, 장학생·장학금 관련 내용, 구체적 기관명·상호명·강사명, 자격증 명칭 및 취득 사실 등)을 학교생활기록부의 모든 항목에 기재하지 않았는가?" },
+            { id: 2, area: "1. 공통", text: "(고교블라인드) 학생이 재학(또는 졸업 예정)한 고등학교를 알 수 있는 내용(학교명, 재단명, 학교 축제명, 학교 별칭 등)을 기재하지는 않았는가?" },
+            { id: 3, area: "1. 공통", text: "학교생활기록부의 서술형 항목은 교사가 직접 관찰·평가한 내용을 근거로 입력하였는가? (서술형 항목 기재될 내용을 학생에게 작성, 제출 요청 금지)" },
+            { id: 4, area: "1. 공통", text: "학교생활기록부 영역별 내용은 해당 영역에만 입력하였는가? (입력 글자수 초과를 이유로 특정 영역의 내용을 타 영역에 입력하지 않음)" },
+            { id: 5, area: "1. 공통", text: "학적변동(유급, 재입학, 편입학, 복학 등) 학생의 중복기간 자료를 삭제하였는가? (제외항목: 학년이력, 인적·학적사항, 학교폭력 관련 조치사항)" },
+            { id: 6, area: "1. 공통", text: "학급담임교사의 입력이 정확한가? (학기 중 담임 변경 시 누가 등록)" },
+            { id: 7, area: "1. 공통", text: "다른 프로그램에서 작성 후 복사하여 입력한 경우, 글자가 정상적으로 출력되는지 여부를 최종 확인하였는가? (엑셀 수식어나 명령어 입력 또는 문장 끊김 등)" },
+            { id: 8, area: "1. 공통", text: "서술형 항목 입력 시 특수문자·문단구분 기호(번호) 입력 지양을 준수하였는가?" },
+            { id: 9, area: "1. 공통", text: "서술형 문장은 명사형 종결어미로 끝냈는가?" },
+            { id: 10, area: "2. 인적·학적사항", text: "학업을 중단한 학생의 생활기록부도 점검하였는가?" },
+            { id: 11, area: "2. 인적·학적사항", text: "입학일자를 정확하게 입력하였는가?" },
+            { id: 12, area: "2. 인적·학적사항", text: "전출입생의 경우, 전출일과 전입일 사이 공백없이 처리되었는가?" },
+            { id: 13, area: "2. 인적·학적사항", text: "재학 중 변경된 주소는 누가기록하였는가? 주소 변경 누가기록이 안된 것으로 의심되는 사례가 있지 않았는가? (예: 단위학교와 거주지가 달라 주소 변경 누가기록이 필요한 것으로 보이는 경우)" },
+            { id: 14, area: "2. 인적·학적사항", text: "자퇴, 퇴학, 휴학, 유급, 조기진급 및 학교장이 기재가 필요하다고 인정하는 학적변동의 사유를 입력하였는가?" },
+            { id: 15, area: "3. 출결상황", text: "(특기사항) 기타결석 사유가 기재되어 있는가?" },
+            { id: 16, area: "3. 출결상황", text: "(특기사항) 개인정보를 보호할 필요가 있다고 판단되는 질병명을 기재하지는 않았는가?" },
+            { id: 17, area: "3. 출결상황", text: "(특기사항) 질병·미인정 결석과 횟수가 많은 지각·조퇴·결과의 사유가 입력되지 않았는가? (본교는 미기재가 기본, 입력이 필요할 시 심의 필요)" },
+            { id: 18, area: "3. 출결상황", text: "학적변동이 발생한 경우 동 학년의 수업일수 및 출결상황이 학적변동 전·후의 것을 합산하여 입력되지 않았는가? (1학기 수업일수 95일, 2학기 수업일수 95일 / 총 190일)" },
+            { id: 19, area: "3. 출결상황", text: "학생선수(학교운동부 소속 또는 체육단체 등록 선수)의 경우 대회 또는 훈련 참가로 인한 지각·조퇴·결과를 50일 범위 내에서 출석인정결석으로 허용하였는가? (6시간 수업시간 누적 시 1일로 간주)" },
+            { id: 20, area: "4. 수상경력", text: "시상계획이 있는 각종 교내 대회와 행사의 준비과정 및 참가 사실을 수상경력 이외 항목에 기재하지 않았는가? ('대회'라는 용어는 수상경력을 제외한 어떠한 항목에도 입력하지 않음)" },
+            { id: 21, area: "4. 수상경력", text: "수상경력을 중복 입력하지 않았는가? 고등학교를 알아볼 수 있는 수상명으로 입력하지 않았는가? 모든 교외상(참가 내용, 참가 사실 포함)을 학교생활기록부 어떠한 항목에도 입력하지 않았는가?" },
+            { id: 22, area: "5. 자격증", text: "고등학생이 재학 중에 취득한 국가기술자격증, 개별 법령에 따른 국가자격증, 국가공인을 받은 민간자격증 중 교육부장관이 정한 자격증만 기재하였는가? 자격증 번호 입력시 알파벳 'O'와 숫자 '0' 구분하여 입력하였는가?" },
+            { id: 23, area: "6. 학교폭력 조치상황", text: "가해학생에 대한 조치사항을 '학교폭력 조치상황 관리' 항목에 입력(학업중단 학생 포함)하였는가? (재·편입학·복학한 학생의 경우에도 정정절차를 거쳐 옮겨 적음)" },
+            { id: 24, area: "6. 학교폭력 조치상황", text: "서로 다른 조치가 2개 이상 부여된 경우, 각각의 조치사항을 '학교폭력 조치상황 관리'에 모두 입력하였는가? (1개의 조치사항란에는 1개의 조치 사항만 입력)" },
+            { id: 25, area: "6. 학교폭력 조치상황", text: "가해학생이 교육감이 정한 기관에서 특별교육을 이수하거나 심리치료를 받은 사실을 입력하지 않았는가? (입력 불가 내용)" },
+            { id: 26, area: "6. 학교폭력 조치상황", text: "학교폭력 가해학생의 조치내용을 삭제 시기 및 절차에 따라 삭제(학업중단 학생 포함)하였는가?" },
+            { id: 27, area: "7. 창의적 체험활동상황", text: "활동 내용(활동실적, 진보의 정도, 행동의 변화 등)을 종합하여 학생의 개별적 특성이 드러나도록 기재하였는가? 영역별 특기사항에 기재 가능한 체험활동 범위를 준수하여 기재하였는가?" },
+            { id: 28, area: "7. 창의적 체험활동상황", text: "자율·자치(3학년은 자율)활동 특기사항에 자치활동 관련 내용을 입력하는 경우 임원의 재임 기간과 명칭이 바르게 기재되어 있는가?" },
+            { id: 29, area: "7. 창의적 체험활동상황", text: "학교교육계획에 따른 자율동아리는 학기 초 구성된 학년당 1개에 한해 동아리명만(필요시 동아리 소개 30자 이내 포함 가능) 기재하였는가? 정규교육과정 이외의 청소년단체활동은 미기재하였는가?" },
+            { id: 30, area: "7. 창의적 체험활동상황", text: "정규교육과정 이외의 학교스포츠클럽은 '동아리활동'에 클럽명만 기재하였는가? (학생 1명이 2개 이상의 학교스포츠클럽에 가입할 수 있으나, 활동 시간과 내용이 중복되어서는 안 됨)" },
+            { id: 31, area: "7. 창의적 체험활동상황", text: "진로활동 특기사항 내의 '희망분야'를 입력하였는가? (진로희망을 정하지 못한 경우에도 입력, 부모의 직업 암시 내용 불가)" },
+            { id: 32, area: "7. 창의적 체험활동상황", text: "[2026학년도 1·2학년만 해당] 봉사활동을 창의적 체험활동의 각 영역과 연계하여 운영한 경우, 봉사활동의 성격과 취지에 적합한 봉사활동 실적만을 입력하였는가? 봉사활동 실적의 '활동 내용'에 객관적 내용/제목을 간략하게 입력하였는가?" },
+            { id: 33, area: "7. 창의적 체험활동상황", text: "봉사활동 1일 최대 8시간(헌혈 1회 4시간, 연 3회 이내) 기준 준수, 단순 기부·징계봉사·해외봉사·시간중복 금지 및 봉사활동 실적 누락 여부를 확인하였는가?" },
+            { id: 34, area: "8. 교과학습발달상황 및 세특", text: "여러 학생에 대하여 동일한 내용이 중복 기재되어 있지 않았는가? 모든 교과 모든 학생을 대상으로 입력하였는가? 성취기준과 성취수준에 근거하여 개별 성취특성이 드러나도록 서술하고 입력 불가 항목(창체 활동 등) 및 공동교육과정 '공동' 비고 기재 여부를 확인하였는가?" },
+            { id: 35, area: "9. 독서활동상황", text: "독서기록장, 독서포트폴리오, 독서로 등 증빙자료를 근거로 '도서명(저자)' 형식으로 정확히 입력하고, 전체 학년 동일 도서 중복 입력 시 서로 다른 증빙자료를 근거로 입력하였는가?" },
+            { id: 36, area: "10. 행동특성 및 종합의견", text: "지속적으로 관찰된 학생의 행동특성을 바탕으로 구체적인 변화와 성장을 기재하였는가? (다른 학생과 동일한 내용 중복 기재 X)" },
+            { id: 37, area: "10. 행동특성 및 종합의견", text: "학생의 부정적인 행동특성을 입력하는 경우 변화 가능성을 기재하였는가? 다른 항목에 입력할 수 없는 내용(방과후학교 활동 등)을 '행동특성 및 종합의견'에 입력하지는 않았는가?" }
+        ];
+
+        // =====================================================================
+        // 초기화 및 인증 로직
+        // =====================================================================
+        window.onload = function() {
+            renderChecklistForm();
+            const savedTeacher = sessionStorage.getItem('sindang_teacher_name');
+            const savedDisplay = sessionStorage.getItem('sindang_display_name');
+            const isAuthed = sessionStorage.getItem('sindang_authed');
+            if (isAuthed === 'true' && savedTeacher) {
+                unlockPortal(savedTeacher, savedDisplay);
+            }
+        };
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const name = document.getElementById('login-teacher-name').value.trim();
+            const pw = document.getElementById('login-password').value.trim();
+            const errEl = document.getElementById('login-error-msg');
+            const btn = document.getElementById('login-btn');
+
+            if (!name || !pw) return;
+            btn.disabled = true;
+            btn.innerText = "확인 중...";
+            errEl.classList.add('hidden');
+
+            if (typeof google !== 'undefined' && google.script && google.script.run) {
+                google.script.run.withSuccessHandler(function(res) {
+                    btn.disabled = false;
+                    btn.innerText = "포털 입장하기 ➔";
+                    if (res && res.ok) {
+                        const disp = res.displayName || (name + " 선생님");
+                        sessionStorage.setItem('sindang_authed', 'true');
+                        sessionStorage.setItem('sindang_teacher_name', name);
+                        sessionStorage.setItem('sindang_display_name', disp);
+                        unlockPortal(name, disp);
+                    } else {
+                        errEl.innerText = (res && res.msg) ? res.msg : "인증에 실패했습니다.";
+                        errEl.classList.remove('hidden');
+                    }
+                }).verifyTeacherAccess(name, pw);
+            } else {
+                const disp = name === '박은미' ? '박은미 교장선생님' : (name === '이상교' ? '이상교 교감선생님' : name + ' 선생님');
+                sessionStorage.setItem('sindang_authed', 'true');
+                sessionStorage.setItem('sindang_teacher_name', name);
+                sessionStorage.setItem('sindang_display_name', disp);
+                unlockPortal(name, disp);
+            }
+        }
+
+        function unlockPortal(teacherName, displayName) {
+            currentTeacherName = teacherName;
+            document.getElementById('auth-gate').classList.add('hidden');
+            document.getElementById('main-portal').classList.remove('hidden');
+            document.getElementById('logged-teacher-badge').innerText = "👤 " + (displayName || (teacherName + " 선생님"));
+            document.getElementById('form-inspector').value = teacherName;
+
+            // 초기 데이터 로드
+            loadInspectionDashboard();
+            loadSetukData();
+            loadEventsData();
+        }
+
+        function logoutPortal() {
+            sessionStorage.removeItem('sindang_authed');
+            sessionStorage.removeItem('sindang_teacher_name');
+            sessionStorage.removeItem('sindang_display_name');
+            location.reload();
+        }
+
+        // =====================================================================
+        // 상단 1~3차 점검표 작성 & 오류/수정 실시간 공유 로직
+        // =====================================================================
+        function setInspectionRound(round) {
+            currentInspectionRound = round;
+            const map = { '1차': 'btn-round-1', '2차': 'btn-round-2', '3차': 'btn-round-3', 'ALL': 'btn-round-all' };
+            Object.keys(map).forEach(r => {
+                const el = document.getElementById(map[r]);
+                if (r === round) {
+                    el.className = "px-4 py-2 rounded-lg text-xs font-extrabold bg-indigo-600 text-white shadow-xs transition-all cursor-pointer";
+                } else {
+                    el.className = "px-4 py-2 rounded-lg text-xs font-bold text-slate-700 hover:bg-white/70 transition-all cursor-pointer";
+                }
+            });
+            if (round !== 'ALL') {
+                document.getElementById('form-round').value = round;
+            }
+            renderInspectionBoard();
+        }
+
+        function switchInspectionMode(mode) {
+            const boardView = document.getElementById('inspection-board-view');
+            const formView = document.getElementById('inspection-form-view');
+            const btnBoard = document.getElementById('btn-mode-board');
+            const btnForm = document.getElementById('btn-mode-form');
+
+            if (mode === 'BOARD') {
+                boardView.classList.remove('hidden');
+                formView.classList.add('hidden');
+                btnBoard.className = "flex-1 lg:flex-none px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow-sm transition-all cursor-pointer";
+                btnForm.className = "flex-1 lg:flex-none px-4 py-2 rounded-xl text-xs font-extrabold bg-white text-indigo-700 border-2 border-indigo-600 hover:bg-indigo-50 transition-all cursor-pointer";
+            } else {
+                boardView.classList.add('hidden');
+                formView.classList.remove('hidden');
+                btnForm.className = "flex-1 lg:flex-none px-4 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 text-white shadow-sm transition-all cursor-pointer";
+                btnBoard.className = "flex-1 lg:flex-none px-4 py-2 rounded-xl text-xs font-extrabold bg-white text-emerald-700 border-2 border-emerald-600 hover:bg-emerald-50 transition-all cursor-pointer";
+            }
+        }
+
+        function renderChecklistForm() {
+            const container = document.getElementById('checklist-items-container');
+            container.innerHTML = CHECKLIST_QUESTIONS.map(q => `
+                <div class="p-3.5 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 hover:bg-slate-50">
+                    <div class="flex-1">
+                        <span class="inline-block bg-indigo-50 text-indigo-700 text-[10px] font-extrabold px-2 py-0.5 rounded border border-indigo-200 mb-1">${q.area}</span>
+                        <p class="text-xs text-slate-800 leading-relaxed font-medium"><b class="text-slate-500 mr-1">${q.id}.</b>${q.text}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="chk_q_${q.id}" value="이상없음" checked class="peer sr-only">
+                            <span class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-600 peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600 transition-all">이상없음</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="chk_q_${q.id}" value="오류발견" onchange="onChecklistErrorSelected('${q.area}', ${q.id})" class="peer sr-only">
+                            <span class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-600 peer-checked:bg-rose-600 peer-checked:text-white peer-checked:border-rose-600 transition-all">오류발견</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="chk_q_${q.id}" value="해당없음" class="peer sr-only">
+                            <span class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-600 peer-checked:bg-slate-600 peer-checked:text-white peer-checked:border-slate-600 transition-all">해당없음</span>
+                        </label>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function markAllChecklistOk() {
+            CHECKLIST_QUESTIONS.forEach(q => {
+                const radios = document.getElementsByName(`chk_q_${q.id}`);
+                if (radios && radios[0]) radios[0].checked = true;
+            });
+        }
+
+        function onChecklistErrorSelected(area, qId) {
+            addErrorInputRow(area, `[문항 ${qId}번 관련] `);
+        }
+
+        let errRowSeq = 0;
+        function addErrorInputRow(defaultArea = "1. 공통", defaultDetail = "") {
+            const placeholder = document.getElementById('no-error-placeholder');
+            if (placeholder) placeholder.classList.add('hidden');
+
+            errRowSeq++;
+            const container = document.getElementById('error-inputs-container');
+            const row = document.createElement('div');
+            row.id = `err-input-row-${errRowSeq}`;
+            row.className = "grid grid-cols-1 md:grid-cols-12 gap-2 bg-rose-50/70 p-3 rounded-xl border border-rose-200 items-center";
+            row.innerHTML = `
+                <div class="md:col-span-2">
+                    <input type="text" class="err-student w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" placeholder="학생 (예: 12번 홍길동)">
+                </div>
+                <div class="md:col-span-2">
+                    <select class="err-area w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold">
+                        <option value="1. 공통" ${defaultArea.includes('공통') ? 'selected' : ''}>1. 공통</option>
+                        <option value="2. 인적·학적" ${defaultArea.includes('인적') ? 'selected' : ''}>2. 인적·학적</option>
+                        <option value="3. 출결상황" ${defaultArea.includes('출결') ? 'selected' : ''}>3. 출결상황</option>
+                        <option value="4. 수상경력" ${defaultArea.includes('수상') ? 'selected' : ''}>4. 수상경력</option>
+                        <option value="5. 자격증" ${defaultArea.includes('자격증') ? 'selected' : ''}>5. 자격증</option>
+                        <option value="6. 학교폭력" ${defaultArea.includes('폭력') ? 'selected' : ''}>6. 학교폭력</option>
+                        <option value="7. 창체활동" ${defaultArea.includes('창의') ? 'selected' : ''}>7. 창체활동</option>
+                        <option value="8. 교과세특" ${defaultArea.includes('교과') ? 'selected' : ''}>8. 교과세특</option>
+                        <option value="9. 독서활동" ${defaultArea.includes('독서') ? 'selected' : ''}>9. 독서활동</option>
+                        <option value="10. 행동특성" ${defaultArea.includes('행동') ? 'selected' : ''}>10. 행동특성</option>
+                    </select>
+                </div>
+                <div class="md:col-span-5">
+                    <input type="text" class="err-detail w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium" value="${defaultDetail}" placeholder="오류 상세 내용 및 수정 요청 사항 입력">
+                </div>
+                <div class="md:col-span-2">
+                    <input type="text" class="err-teacher w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" placeholder="담당교사명">
+                </div>
+                <div class="md:col-span-1 text-right">
+                    <button type="button" onclick="removeErrorInputRow('err-input-row-${errRowSeq}')" class="text-xs font-extrabold text-rose-600 hover:bg-rose-100 px-2.5 py-1.5 rounded-lg cursor-pointer">삭제</button>
+                </div>
+            `;
+            container.appendChild(row);
+        }
+
+        function removeErrorInputRow(rowId) {
+            const el = document.getElementById(rowId);
+            if (el) el.remove();
+            const container = document.getElementById('error-inputs-container');
+            if (container.querySelectorAll('[id^="err-input-row-"]').length === 0) {
+                document.getElementById('no-error-placeholder').classList.remove('hidden');
+            }
+        }
+
+        function submitInspectionForm() {
+            const round = document.getElementById('form-round').value;
+            const grade = document.getElementById('form-grade').value;
+            const classNum = document.getElementById('form-class').value;
+            const inspector = document.getElementById('form-inspector').value.trim();
+            const memo = document.getElementById('form-memo').value.trim();
+
+            if (!inspector) {
+                alert("점검 교사 성명을 입력해 주세요.");
+                return;
+            }
+
+            let okCount = 0;
+            CHECKLIST_QUESTIONS.forEach(q => {
+                const checked = document.querySelector(`input[name="chk_q_${q.id}"]:checked`);
+                if (checked && (checked.value === '이상없음' || checked.value === '해당없음')) {
+                    okCount++;
+                }
+            });
+
+            const errors = [];
+            const errRows = document.querySelectorAll('#error-inputs-container > [id^="err-input-row-"]');
+            for (let r of errRows) {
+                const detail = r.querySelector('.err-detail').value.trim();
+                if (detail) {
+                    errors.push({
+                        student: r.querySelector('.err-student').value.trim() || "학급공통",
+                        area: r.querySelector('.err-area').value,
+                        detail: detail,
+                        targetTeacher: r.querySelector('.err-teacher').value.trim() || "담임/교과"
+                    });
+                }
+            }
+
+            const btn = document.getElementById('btn-submit-inspection');
+            btn.disabled = true;
+            btn.innerText = "저장 중...";
+
+            const payload = {
+                round: round,
+                grade: grade,
+                classNum: classNum,
+                inspector: inspector,
+                totalCount: CHECKLIST_QUESTIONS.length,
+                okCount: okCount,
+                errors: errors,
+                memo: memo
+            };
+
+            google.script.run.withSuccessHandler(function(res) {
+                btn.disabled = false;
+                btn.innerText = "💾 점검표 최종 제출 및 결과 공유";
+                if (res && res.ok) {
+                    alert(res.msg);
+                    // 폼 초기화
+                    document.querySelectorAll('#error-inputs-container > [id^="err-input-row-"]').forEach(el => el.remove());
+                    document.getElementById('no-error-placeholder').classList.remove('hidden');
+                    document.getElementById('form-memo').value = "";
+                    markAllChecklistOk();
+                    setInspectionRound(round);
+                    switchInspectionMode('BOARD');
+                    loadInspectionDashboard();
+                } else {
+                    alert(res ? res.msg : "저장 실패");
+                }
+            }).submitInspectionReport(payload);
+        }
+
+        function loadInspectionDashboard() {
+            if (typeof google !== 'undefined' && google.script && google.script.run) {
+                google.script.run.withSuccessHandler(function(data) {
+                    inspectionLogs = (data && data.logs) ? data.logs : [];
+                    inspectionErrors = (data && data.errors) ? data.errors : [];
+                    renderInspectionBoard();
+                }).getInspectionDashboardData();
+            }
+        }
+
+        function renderInspectionBoard() {
+            const gradeFilter = document.getElementById('filter-err-grade').value;
+            const statusFilter = document.getElementById('filter-err-status').value;
+            const keyword = document.getElementById('filter-err-search').value.toLowerCase();
+
+            // 차수 필터링된 로그 및 오류
+            const roundLogs = inspectionLogs.filter(l => {
+                if (currentInspectionRound !== 'ALL' && l.round !== currentInspectionRound) return false;
+                if (gradeFilter !== 'ALL' && l.grade !== gradeFilter) return false;
+                return true;
+            });
+
+            const roundErrors = inspectionErrors.filter(e => {
+                if (currentInspectionRound !== 'ALL' && e.round !== currentInspectionRound) return false;
+                if (gradeFilter !== 'ALL' && e.grade !== gradeFilter) return false;
+                return true;
+            });
+
+            const unfixedCnt = roundErrors.filter(e => e.status !== '수정완료').length;
+            const fixedCnt = roundErrors.filter(e => e.status === '수정완료').length;
+
+            document.getElementById('kpi-submitted-classes').innerText = roundLogs.length;
+            document.getElementById('kpi-total-errors').innerText = roundErrors.length;
+            document.getElementById('kpi-unfixed-errors').innerText = unfixedCnt;
+            document.getElementById('kpi-fixed-errors').innerText = fixedCnt;
+            document.getElementById('badge-unfixed-count').innerText = unfixedCnt;
+            document.getElementById('submitted-round-label').innerText = currentInspectionRound === 'ALL' ? '전체 차수' : currentInspectionRound;
+
+            // 검색 및 상태 추가 필터
+            const filteredErrors = roundErrors.filter(e => {
+                if (statusFilter !== 'ALL' && e.status !== statusFilter) return false;
+                if (keyword) {
+                    const hay = `${e.grade} ${e.classNum} ${e.student} ${e.area} ${e.detail} ${e.targetTeacher} ${e.inspector}`.toLowerCase();
+                    if (!hay.includes(keyword)) return false;
+                }
+                return true;
+            });
+
+            const tbody = document.getElementById('error-list-tbody');
+            if (filteredErrors.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400 font-medium">해당 조건의 오류 내역이 없습니다. 🎉</td></tr>`;
+            } else {
+                tbody.innerHTML = filteredErrors.map(e => {
+                    const isFixed = e.status === '수정완료';
+                    const btnHtml = isFixed
+                        ? `<button type="button" onclick="toggleErrorFix('${e.id}')" class="w-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 font-extrabold px-2.5 py-1.5 rounded-lg text-[11px] transition-all cursor-pointer">
+                             ✅ 수정완료<br><span class="text-[10px] font-normal">${e.fixedBy} (${e.fixedAt})</span>
+                           </button>`
+                        : `<button type="button" onclick="toggleErrorFix('${e.id}')" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-extrabold px-2.5 py-1.5 rounded-lg text-[11px] shadow-xs transition-all cursor-pointer">
+                             🚨 미수정 (클릭하여 완료)
+                           </button>`;
+
+                    return `
+                        <tr class="${isFixed ? 'bg-emerald-50/30' : 'bg-white hover:bg-rose-50/30'} transition-colors">
+                            <td class="py-2.5 px-3 text-center"><span class="bg-indigo-100 text-indigo-800 font-extrabold px-2 py-0.5 rounded">${e.round}</span></td>
+                            <td class="py-2.5 px-3 text-center font-bold text-slate-800">${e.grade} ${e.classNum}</td>
+                            <td class="py-2.5 px-3 font-bold text-slate-700">${e.student}</td>
+                            <td class="py-2.5 px-3"><span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold">${e.area}</span></td>
+                            <td class="py-2.5 px-3 text-slate-800 font-medium leading-snug">${e.detail}</td>
+                            <td class="py-2.5 px-3 text-center font-extrabold text-indigo-700">${e.targetTeacher}</td>
+                            <td class="py-2.5 px-3 text-center text-slate-500">${e.inspector}</td>
+                            <td class="py-2.5 px-3 text-center">${btnHtml}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            // 제출 이력 카드 렌더링
+            const logsContainer = document.getElementById('submitted-logs-list');
+            if (roundLogs.length === 0) {
+                logsContainer.innerHTML = `<div class="col-span-full text-xs text-slate-400">제출된 점검표 이력이 없습니다.</div>`;
+            } else {
+                logsContainer.innerHTML = roundLogs.map(l => `
+                    <div class="bg-white p-3 rounded-lg border border-slate-200 flex justify-between items-center text-xs shadow-2xs">
+                        <div>
+                            <span class="bg-indigo-50 text-indigo-700 font-extrabold px-1.5 py-0.5 rounded mr-1">${l.round}</span>
+                            <b class="text-slate-800">${l.grade} ${l.classNum}</b>
+                            <span class="text-slate-500 ml-1">(점검: ${l.inspector})</span>
+                            <div class="text-[11px] text-slate-400 mt-0.5">${l.createdAt} ${l.memo ? '· ' + l.memo : ''}</div>
+                        </div>
+                        <span class="${l.errCount > 0 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'} font-extrabold px-2 py-1 rounded-md text-[11px]">
+                            ${l.errCount > 0 ? '오류 ' + l.errCount + '건' : '이상없음'}
+                        </span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function toggleErrorFix(errId) {
+            // 낙관적 UI 업데이트
+            const target = inspectionErrors.find(x => x.id === errId);
+            if (target) {
+                if (target.status === '수정완료') {
+                    target.status = '미수정';
+                    target.fixedBy = '';
+                    target.fixedAt = '';
+                } else {
+                    target.status = '수정완료';
+                    target.fixedBy = currentTeacherName;
+                    target.fixedAt = '방금 전';
+                }
+                renderInspectionBoard();
+            }
+
+            google.script.run.withSuccessHandler(function(res) {
+                if (res && res.ok) {
+                    loadInspectionDashboard();
+                } else {
+                    alert("상태 변경 실패: " + (res ? res.msg : ""));
+                    loadInspectionDashboard();
+                }
+            }).toggleErrorFixStatus(errId, currentTeacherName);
+        }
+
+        // =====================================================================
+        // 메인 하단 탭 전환 (세특 현황 vs 기존 검증기/행사목록)
+        // =====================================================================
+        function switchMainTab(tab) {
+            const secSetuk = document.getElementById('section-setuk');
+            const secTools = document.getElementById('section-tools');
+            const btnSetuk = document.getElementById('main-tab-setuk');
+            const btnTools = document.getElementById('main-tab-tools');
+
+            if (tab === 'SETUK') {
+                secSetuk.classList.remove('hidden');
+                secTools.classList.add('hidden');
+                btnSetuk.className = "px-5 py-2.5 rounded-xl text-sm font-extrabold bg-indigo-600 text-white shadow-sm transition-all cursor-pointer";
+                btnTools.className = "px-5 py-2.5 rounded-xl text-sm font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition-all cursor-pointer";
+            } else {
+                secSetuk.classList.add('hidden');
+                secTools.classList.remove('hidden');
+                btnTools.className = "px-5 py-2.5 rounded-xl text-sm font-extrabold bg-indigo-600 text-white shadow-sm transition-all cursor-pointer";
+                btnSetuk.className = "px-5 py-2.5 rounded-xl text-sm font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition-all cursor-pointer";
+            }
+        }
+
+        // =====================================================================
+        // 1·2학기 1·2학년 학급별 교과·담당교사 및 세특 입력 현황 로직
+        // =====================================================================
+        function loadSetukData() {
+            if (typeof google !== 'undefined' && google.script && google.script.run) {
+                google.script.run.withSuccessHandler(function(data) {
+                    masterSetukList = data || [];
+                    updateSetukClassDropdown();
+                    renderSetukGrid();
+                }).getSetukProgressData();
+            }
+        }
+
+        function setSetukSem(sem) {
+            currentSetukSem = sem;
+            document.getElementById('setuk-sem-2').className = sem === '2학기'
+                ? "flex-1 py-1.5 rounded-md text-xs font-extrabold bg-white text-indigo-700 shadow-xs cursor-pointer"
+                : "flex-1 py-1.5 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer";
+            document.getElementById('setuk-sem-1').className = sem === '1학기'
+                ? "flex-1 py-1.5 rounded-md text-xs font-extrabold bg-white text-indigo-700 shadow-xs cursor-pointer"
+                : "flex-1 py-1.5 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer";
+            updateSetukClassDropdown();
+            renderSetukGrid();
+        }
+
+        function setSetukGrade(grade) {
+            currentSetukGrade = grade;
+            document.getElementById('setuk-grade-1').className = grade === '1학년'
+                ? "flex-1 py-1.5 rounded-md text-xs font-extrabold bg-white text-indigo-700 shadow-xs cursor-pointer"
+                : "flex-1 py-1.5 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer";
+            document.getElementById('setuk-grade-2').className = grade === '2학년'
+                ? "flex-1 py-1.5 rounded-md text-xs font-extrabold bg-white text-indigo-700 shadow-xs cursor-pointer"
+                : "flex-1 py-1.5 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer";
+            updateSetukClassDropdown();
+            renderSetukGrid();
+        }
+
+        function updateSetukClassDropdown() {
+            const select = document.getElementById('setuk-class-filter');
+            const subset = masterSetukList.filter(x => x.sem === currentSetukSem && x.grade === currentSetukGrade);
+            const classes = [...new Set(subset.map(x => x.cls))];
+
+            // 숫자 반 먼저 정렬, 특별실은 뒤로
+            classes.sort((a, b) => {
+                const na = parseInt(a), nb = parseInt(b);
+                if (!isNaN(na) && !isNaN(nb)) return na - nb;
+                if (!isNaN(na)) return -1;
+                if (!isNaN(nb)) return 1;
+                return a.localeCompare(b);
+            });
+
+            select.innerHTML = `<option value="ALL">전체 학급 한눈에 보기 (${classes.length}개 학급/반)</option>` +
+                classes.map(c => {
+                    const label = !isNaN(parseInt(c)) ? `${currentSetukGrade} ${c}반` : `이동수업 (${c})`;
+                    return `<option value="${c}">${label}</option>`;
+                }).join('');
+        }
+
+        function renderSetukGrid() {
+            const clsFilter = document.getElementById('setuk-class-filter').value;
+            const searchKw = document.getElementById('setuk-search').value.toLowerCase();
+
+            // 전체 통계 (현재 선택된 학기 + 학년 기준)
+            const scopeItems = masterSetukList.filter(x => x.sem === currentSetukSem && x.grade === currentSetukGrade);
+            const doneCnt = scopeItems.filter(x => x.status === '입력완료').length;
+            const totalCnt = scopeItems.length;
+            const rate = totalCnt > 0 ? Math.round((doneCnt / totalCnt) * 100) : 0;
+
+            document.getElementById('setuk-total-cnt').innerText = totalCnt;
+            document.getElementById('setuk-done-cnt').innerText = doneCnt;
+            document.getElementById('setuk-progress-rate').innerText = rate + '%';
+
+            // 필터 적용
+            const filtered = scopeItems.filter(x => {
+                if (clsFilter !== 'ALL' && x.cls !== clsFilter) return false;
+                if (searchKw) {
+                    const hay = `${x.subj} ${x.teachers} ${x.cls}`.toLowerCase();
+                    if (!hay.includes(searchKw)) return false;
+                }
+                return true;
+            });
+
+            // 학급별 그룹핑
+            const grouped = {};
+            filtered.forEach(item => {
+                if (!grouped[item.cls]) grouped[item.cls] = [];
+                grouped[item.cls].push(item);
+            });
+
+            const classKeys = Object.keys(grouped).sort((a, b) => {
+                const na = parseInt(a), nb = parseInt(b);
+                if (!isNaN(na) && !isNaN(nb)) return na - nb;
+                if (!isNaN(na)) return -1;
+                if (!isNaN(nb)) return 1;
+                return a.localeCompare(b);
+            });
+
+            const container = document.getElementById('setuk-grid-container');
+            if (classKeys.length === 0) {
+                container.innerHTML = `<div class="col-span-full py-10 text-center text-sm text-slate-400">조건에 맞는 교과 데이터가 없습니다.</div>`;
+                return;
+            }
+
+            container.innerHTML = classKeys.map(cls => {
+                const items = grouped[cls];
+                const clsDone = items.filter(i => i.status === '입력완료').length;
+                const clsTitle = !isNaN(parseInt(cls)) ? `${currentSetukGrade} ${cls}반` : `이동수업 · ${cls}`;
+                const isAllDone = clsDone === items.length;
+
+                const subjectRows = items.map(item => {
+                    let badgeClass = "bg-slate-200 text-slate-700 hover:bg-slate-300";
+                    let icon = "⬜";
+                    if (item.status === '작성중') {
+                        badgeClass = "bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200";
+                        icon = "✏️";
+                    } else if (item.status === '입력완료') {
+                        badgeClass = "bg-emerald-600 text-white hover:bg-emerald-700";
+                        icon = "✅";
+                    }
+
+                    return `
+                        <div onclick="cycleSetukStatus('${item.key}')" class="flex items-center justify-between p-2 rounded-lg border border-slate-100 hover:border-indigo-300 bg-white cursor-pointer transition-all group">
+                            <div class="pr-2">
+                                <div class="text-xs font-extrabold text-slate-800 group-hover:text-indigo-700">${item.subj}</div>
+                                <div class="text-[11px] text-slate-500">${item.teachers}</div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="${badgeClass} text-[11px] font-extrabold px-2.5 py-1 rounded-md inline-block transition-all">
+                                    ${icon} ${item.status}
+                                </span>
+                                ${item.updatedBy ? `<div class="text-[9px] text-slate-400 mt-0.5">${item.updatedBy} ${item.updatedAt}</div>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="bg-slate-50/90 rounded-2xl border ${isAllDone ? 'border-emerald-300' : 'border-slate-200'} p-4 flex flex-col justify-between shadow-2xs">
+                        <div>
+                            <div class="flex justify-between items-center mb-3 pb-2 border-b border-slate-200">
+                                <h3 class="text-sm font-extrabold text-slate-900">${clsTitle}</h3>
+                                <span class="${isAllDone ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'} text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">
+                                    완료 ${clsDone} / ${items.length}
+                                </span>
+                            </div>
+                            <div class="space-y-1.5">
+                                ${subjectRows}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function cycleSetukStatus(key) {
+            const target = masterSetukList.find(x => x.key === key);
+            if (!target) return;
+
+            const order = ['미입력', '작성중', '입력완료'];
+            const nextIdx = (order.indexOf(target.status) + 1) % order.length;
+            const nextStatus = order[nextIdx];
+
+            // 즉시 화면 반영 (낙관적 업데이트)
+            target.status = nextStatus;
+            target.updatedBy = currentTeacherName;
+            target.updatedAt = '방금 전';
+            renderSetukGrid();
+
+            google.script.run.withSuccessHandler(function(res) {
+                if (!res || !res.ok) {
+                    alert("상태 업데이트 실패: " + (res ? res.msg : ""));
+                    loadSetukData();
+                }
+            }).updateSetukStatus(key, nextStatus, currentTeacherName);
+        }
+
+        // =====================================================================
+        // 기존 기능: 모달, 행사 목록, 바이트 및 금지어 정밀 검증기 (100% 유지)
+        // =====================================================================
+        function loadEventsData() {
+            if (typeof google !== 'undefined' && google.script && google.script.run) {
+                google.script.run.withSuccessHandler(function(data) {
+                    masterEvents = data || [];
+                    renderEvents(masterEvents);
+                }).getEventData();
+            }
+        }
+
+        function openImageModal(src) {
+            document.getElementById('modal-img').src = src;
+            document.getElementById('image-modal').classList.remove('hidden');
+        }
+        function closeImageModal() {
+            document.getElementById('image-modal').classList.add('hidden');
+        }
+
+        function setSemesterFilter(sem) {
+            currentSemFilter = sem;
+            const tabs = ['ALL', '1학기', '2학기'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(t === 'ALL' ? 'tab-sem-all' : (t === '1학기' ? 'tab-sem-1' : 'tab-sem-2'));
+                if (t === sem) {
+                    btn.className = "flex-1 py-1.5 rounded-lg transition-all bg-white text-indigo-700 shadow-xs text-center font-extrabold";
+                } else {
+                    btn.className = "flex-1 py-1.5 rounded-lg transition-all text-slate-600 hover:text-slate-900 text-center font-semibold";
+                }
+            });
+            filterEvents();
+        }
+
+        function getAreaBadge(area) {
+            if (!area) return '';
+            let style = "bg-slate-100 text-slate-700 border-slate-200";
+            if (area.includes('자율')) {
+                style = "bg-indigo-50 text-indigo-700 border-indigo-200";
+            } else if (area.includes('진로')) {
+                style = "bg-emerald-50 text-emerald-700 border-emerald-200";
+            } else if (area.includes('동아리')) {
+                style = "bg-amber-50 text-amber-700 border-amber-200";
+            } else if (area.includes('봉사')) {
+                style = "bg-rose-50 text-rose-700 border-rose-200";
+            } else if (area.includes('교과')) {
+                style = "bg-sky-50 text-sky-700 border-sky-200";
+            }
+            return `<span class="${style} text-[11px] font-extrabold px-2 py-0.5 rounded-md border shadow-xs">🏷️ ${area}</span>`;
+        }
+
+        function renderEvents(events) {
+            const container = document.getElementById('event-container');
+            container.innerHTML = '';
+            
+            if (!events || events.length === 0) {
+                container.innerHTML = '<div class="text-center py-8 text-sm text-slate-400">등록된 행사 데이터가 없습니다.</div>';
+                return;
+            }
+
+            events.forEach(ev => {
+                const card = document.createElement('div');
+                card.className = "p-3.5 rounded-xl border border-slate-200/90 bg-slate-50/70 hover:bg-indigo-50/40 hover:border-indigo-300 transition-all group relative shadow-xs";
+                
+                const areaBadge = getAreaBadge(ev.area);
+                const gradeTag = ev.targetGrade ? `<span class="bg-slate-200/80 text-slate-700 text-[11px] font-bold px-2 py-0.5 rounded border border-slate-300/40">${ev.targetGrade}</span>` : '';
+
+                card.innerHTML = `
+                    <div class="flex flex-wrap justify-between items-center gap-1.5 mb-2">
+                        <div class="flex items-center gap-1.5">
+                            ${areaBadge}
+                            ${gradeTag}
+                        </div>
+                        <span class="text-[11px] text-slate-400 font-mono">${ev.docNo || '기안번호없음'}</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-slate-800 group-hover:text-indigo-900 transition-colors leading-snug">${ev.name}</h3>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function filterEvents() {
+            const query = document.getElementById('search-input').value.toLowerCase();
+            const filtered = masterEvents.filter(ev => {
+                if (currentSemFilter !== 'ALL') {
+                    const evSem = ev.semester || (ev.name.includes('2학기') ? '2학기' : (ev.name.includes('1학기') ? '1학기' : ''));
+                    if (evSem && !evSem.includes(currentSemFilter)) return false;
+                }
+                const nameMatch = ev.name && ev.name.toLowerCase().includes(query);
+                const areaMatch = ev.area && ev.area.toLowerCase().includes(query);
+                const gradeMatch = ev.targetGrade && ev.targetGrade.toLowerCase().includes(query);
+                const docMatch = ev.docNo && ev.docNo.toLowerCase().includes(query);
+                return nameMatch || areaMatch || gradeMatch || docMatch;
+            });
+            renderEvents(filtered);
+        }
+
+        function getByteLength(str) {
+            let bytes = 0;
+            for (let i = 0; i < str.length; i++) {
+                let code = str.charCodeAt(i);
+                if (code === 10) bytes += 1;
+                else if (code > 127) bytes += 3;
+                else bytes += 1;
+            }
+            return bytes;
+        }
+
+        const BANNED_REPLACE_RULES = [
+            { tag: '학교명 블라인드', keys: ['신당고', '신당'], replace: '본교, 교내, 학교', desc: '출신 학교명 또는 이를 유추할 수 있는 명칭은 일절 기재할 수 없습니다.' },
+            { tag: '생성형 AI', keys: ['ChatGPT', '챗GPT', 'Claude', '클로드', '제미나이', '퍼플렉시티'], replace: '생성형 인공지능', desc: '특정 AI 서비스 상호명 기재 불가' },
+            { tag: '협업 플랫폼', keys: ['Notion', '노션', 'Padlet', '패들렛', '띵커벨', '구글 잼보드'], replace: '온라인 협업 플랫폼', desc: '특정 협업 플랫폼 상호명 기재 불가' },
+            { tag: '학습 플랫폼', keys: ['구글 클래스룸', 'EBS 온라인클래스', '웨일스페이스'], replace: '온라인 학습 플랫폼', desc: '특정 학습 플랫폼 명칭 기재 불가' },
+            { tag: '화상 회의', keys: ['Zoom', '줌', 'Google Meet', 'Webex', '웨일온'], replace: '화상 회의 프로그램', desc: '화상 회의 상호명 기재 불가' },
+            { tag: '문서 프로그램', keys: ['구글 문서', 'Docs', 'MS 오피스', '엑셀', '아래아한글', '한글프로그램', '한글(HWP)', '한셀', 'MS 워드', '워드프로세서'], replace: '(온라인) 문서 편집프로그램, 문서작성프로그램', desc: '특정 소프트웨어 상호명 기재 불가' },
+            { tag: '디자인 플랫폼', keys: ['미리캔버스', '망고보드', 'Canva', '캔바'], replace: '디자인 제작 플랫폼', desc: '디자인 사이트 상호명 기재 불가' },
+            { tag: '영상 편집', keys: ['프리미어 프로', '파이널 컷', 'VLLO', '블로'], replace: '영상 제작 프로그램, 영상 편집 프로그램', desc: '영상 편집 소프트웨어 명칭 기재 불가' },
+            { tag: '메타버스', keys: ['제페토', 'ZEPETO', '게더타운', '이프랜드'], replace: '메타버스 플랫폼', desc: '메타버스 서비스 상호명 기재 불가' },
+            { tag: '동영상 플랫폼', keys: ['YouTube', '유튜브', '넷플릭스', '디즈니플러스', '티빙', '웨이브'], replace: '동영상 플랫폼, 동영상 공유 서비스', desc: '특정 OTT 및 영상 서비스명 기재 불가' },
+            { tag: '크리에이터', keys: ['YouTuber', '유튜버'], replace: '동영상 크리에이터, 개인 미디어 제작자', desc: '특정 플랫폼 종사자 명칭 기재 지양' },
+            { tag: '소셜미디어', keys: ['Instagram', '인스타그램', '페이스북', '트위터'], replace: '소셜네트워크서비스', desc: '특정 SNS 명칭 기재 불가' },
+            { tag: '메신저', keys: ['카카오톡', '라인', 'LINE'], replace: '메신저, 메신저 서비스', desc: '메신저 서비스명 기재 불가' },
+            { tag: '포털/플랫폼', keys: ['TikTok', '틱톡', 'Google', '구글', 'NAVER', '네이버', 'Daum'], replace: '포털사이트, 엔터테인먼트 플랫폼', desc: '특정 포털 및 플랫폼 상호명 기재 불가' },
+            { tag: 'IT 기기', keys: ['iPad', '아이패드', '갤럭시탭', '크롬북'], replace: '태블릿PC, 휴대용 컴퓨터', desc: '특정 상표명 기재 불가' },
+            { tag: '웹 언어', keys: ['HTML', 'CSS'], replace: '하이퍼텍스트 마크업 언어, 스타일 시트 언어', desc: '약어 단독 사용 지양' },
+            { tag: '가상/증강현실', keys: ['VR', 'AR'], replace: '가상현실, 증강현실', desc: '한글 정식 명칭 사용 권장' },
+            { tag: '심리/진로검사', keys: ['MBTI', '홀랜드', 'Holland', '커리어넷', '메이저맵'], replace: '성격유형 검사, 직업선호도 검사, 진로정보망', desc: '특정 검사 상호명 또는 사이트명 기재 불가' },
+            { tag: '국제기구/기관', keys: ['UN', '유엔', 'EU', '유럽연합', 'WHO', 'WTO', 'OECD', 'IMF', 'UNESCO', '유네스코', 'IAEA', 'NATO', '반크', '질병관리청', '통계청'], replace: '국제기구, 사이버 외교 사절단, 질병 관련 전문기관, 통계 전문기관', desc: '기재 가능 교육기관 외의 특정 기관명 기재 불가' },
+            { tag: '고속열차/기업/문화', keys: ['KTX', 'SRT', '삼성전자', '엘지전자', 'ESG', 'K-POP', '로또', '스포츠토토'], replace: '고속 열차, 전자 관련 회사, 지속가능경영, 한국대중음악, 복권', desc: '상호명, 특정 기업명, 사행성 용어 기재 불가' },
+            { tag: '대회·수상', keys: ['대회', '수상', '교외상', '표창장', '시상식', '상장', '올림피아드', '콘테스트'], replace: '교내 행사, 탐구 활동, 학술 프로젝트 성과 도출', desc: '대회 수상 실적 및 시상 관련 내용은 일절 입력할 수 없습니다.' },
+            { tag: '자격증·공인시험', keys: ['자격증', '취득', '기술자격', '토익', 'TOEIC', '토플', 'TOEFL', '텝스', 'TEPS', 'HSK', 'JLPT', '모의고사', '학력평가'], replace: '외국어 의사소통 역량, 전공 관련 학술 지식 탐구', desc: '공인인증시험 및 모의고사 성적, 공인 자격증은 입력할 수 없습니다.' },
+            { tag: '논문·특허·출판', keys: ['논문', '소논문', 'R&E', '출간', '특허', '실용신안', '출원', '장학생', '장학금'], replace: '주제탐구보고서, 과제연구자료, 발명 아이디어 도출', desc: '소논문, 도서 출간, 특허 등록 사실은 입력할 수 없습니다.' },
+            { tag: '사회적·경제적 지위', keys: ['부모', '아버지', '어머니', '친인척', '교수', '의사', '검사', '판사', '변호사', '대표', '사장'], replace: '관련 분야 전문가 인터뷰, 산업계 실무 멘토', desc: '부모 및 친인척의 사회적·경제적 지위를 암시하는 내용은 입력할 수 없습니다.' }
+        ];
+
+        function checkSystem() {
+            const text = document.getElementById('main-input').value;
+            const maxBytes = parseInt(document.getElementById('area-select').value);
+            const currentBytes = getByteLength(text);
+            const percent = Math.min((currentBytes / maxBytes) * 100, 100);
+
+            const bar = document.getElementById('gauge-bar');
+            const txt = document.getElementById('gauge-text');
+            const warn = document.getElementById('byte-warning');
+
+            bar.style.width = percent + '%';
+            txt.innerText = `${currentBytes} / ${maxBytes} Byte (${Math.round(percent)}%)`;
+
+            if (currentBytes > maxBytes) {
+                bar.className = "bg-red-500 h-full transition-all duration-300";
+                warn.innerText = `🚨 제한 기준치를 ${currentBytes - maxBytes} Byte 초과했습니다! 나이스 시스템 입력 시 내용이 잘립니다.`;
+                warn.classList.remove('hidden');
+            } else {
+                bar.className = "bg-indigo-600 h-full transition-all duration-300";
+                warn.classList.add('hidden');
+            }
+
+            const reportBox = document.getElementById('ai-report-box');
+            const icon = document.getElementById('ai-status-icon');
+            const title = document.getElementById('ai-status-title');
+            const desc = document.getElementById('ai-status-desc');
+
+            if (!text.trim()) {
+                reportBox.className = "mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200 transition-all";
+                icon.innerText = "✏️"; 
+                title.innerText = "대기 중"; 
+                desc.innerText = "서술문을 작성하면 실시간 지침 정밀 진단 및 대체용어 안내가 시작됩니다.";
+                return;
+            }
+
+            let forbiddenLogs = [];
+            let cautionLogs = [];
+
+            if (text.includes('학생은') || text.includes('군은') || text.includes('양은') || /이 학생/.test(text)) {
+                cautionLogs.push("⚠️ <b>[주어 기재]</b> 문장 내 '학생은', '이 학생' 등 주어 표현 발견 ➔ 주어를 생략하고 <b>'~함', '~를 수행함'</b>과 같이 행동 중심으로 서술해 주세요.");
+            }
+
+            BANNED_REPLACE_RULES.forEach(rule => {
+                rule.keys.forEach(k => {
+                    if (text.includes(k)) {
+                        forbiddenLogs.push(`❌ <b>[입력 불가 - ${rule.tag}]</b> '[${k}]' 감지 (${rule.desc})<br>&nbsp;&nbsp;&nbsp;&nbsp;<span class="text-blue-600 font-extrabold text-[12px]">👉 대체 권장: ${rule.replace}</span>`);
+                    }
+                });
+            });
+
+            if (/[★♥▶◆●■▲▪✔️❌🚨📢🌟📋📌👑✨💡]/g.test(text)) {
+                cautionLogs.push("⚠️ <b>[특수문자 주의]</b> 문장 내 화려한 기호나 특수문자 발견 ➔ 공문서 표준 문장 부호 외 특수문자는 지양해 주세요.");
+            }
+
+            if (forbiddenLogs.length > 0 || cautionLogs.length > 0) {
+                let htmlResult = "";
+                if (forbiddenLogs.length > 0) {
+                    reportBox.className = "mt-4 p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 transition-all max-h-56 overflow-y-auto custom-scrollbar";
+                    icon.innerText = "🚨"; 
+                    title.innerText = "생기부 기재 지침 위반 (수정 및 대체 권장)";
+                    htmlResult += forbiddenLogs.join('<br class="mb-2">');
+                }
+                if (cautionLogs.length > 0) {
+                    if (forbiddenLogs.length === 0) {
+                        reportBox.className = "mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 transition-all max-h-56 overflow-y-auto custom-scrollbar";
+                        icon.innerText = "⚠"; 
+                        title.innerText = "생기부 기재 유의 사항";
+                    } else {
+                        htmlResult += '<br class="mb-3"><hr class="border-red-200 my-2">';
+                    }
+                    htmlResult += cautionLogs.join('<br class="mb-2">');
+                }
+                desc.innerHTML = htmlResult;
+            } else {
+                reportBox.className = "mt-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 transition-all max-h-48 overflow-y-auto custom-scrollbar";
+                icon.innerText = "🎉"; 
+                title.innerText = "교육부 지침 점검 통과";
+                desc.innerText = "작성 중인 문장에 교명(신당), 기재금지어, 주어 노출 등 위반 사항이 발견되지 않았습니다. 안심하고 사용하셔도 좋습니다.";
+            }
+        }
+    </script>
+</body>
+</html>
